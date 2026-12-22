@@ -1,5 +1,6 @@
 
 import type { LucideIcon } from 'lucide-react';
+import type { Timestamp } from 'firebase/firestore';
 
 export interface Category {
   id: string;
@@ -51,6 +52,7 @@ export interface SplitGroupMember {
   email?: string;
   role: SplitGroupRole;
   joinedAt: string; // ISO string date
+  inviteId?: string; // the invite used to join; absent for the owner
 }
 
 // Stored at `splitGroups/{groupId}/expenses/{expenseId}`
@@ -71,7 +73,7 @@ export interface SplitGroupInvite {
   id: string;
   createdAt: string; // ISO string date
   createdByUid: string;
-  expiresAt: string; // ISO string date
+  expiresAt: Timestamp; // a real timestamp so Firestore rules can enforce it
   revoked: boolean;
 }
 

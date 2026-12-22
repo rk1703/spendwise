@@ -1,6 +1,7 @@
 "use client";
 
 import { useAppContext } from '@/context/AppContext';
+import { isInMonth } from '@/lib/finance';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import {
   ChartContainer,
@@ -19,14 +20,7 @@ export function SpendingPieChart() {
 
   // Filter for current month expenses only
   const now = new Date();
-  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-  const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-
-  const expenseTransactions = transactions.filter(t => {
-    if (t.type !== 'expense') return false;
-    const transactionDate = new Date(t.date);
-    return transactionDate >= startOfMonth && transactionDate <= endOfMonth;
-  });
+  const expenseTransactions = transactions.filter(t => t.type === 'expense' && isInMonth(t.date, now));
 
   // Define a comprehensive color palette with distinct, easily distinguishable colors
   const colorPalette = [

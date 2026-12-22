@@ -1,18 +1,19 @@
 
 "use client";
 
-import { useState, useEffect } from 'react';
+import { Suspense, useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuth } from '@/context/AuthContext';
 import { APP_NAME } from '@/constants';
+import { safeNextPath } from '@/lib/account';
 import { Loader2, Mail, LogIn, Coins } from 'lucide-react';
 
 const loginSchema = z.object({
@@ -23,8 +24,17 @@ const loginSchema = z.object({
 type LoginFormData = z.infer<typeof loginSchema>;
 
 export default function LoginPage() {
+  return (
+    <Suspense fallback={null}>
+      <LoginPageContent />
+    </Suspense>
+  );
+}
+
+function LoginPageContent() {
   const { signInWithEmail, signInWithGoogle, loadingAuth, user } = useAuth();
   const router = useRouter();
+  const nextPath = safeNextPath(useSearchParams().get('next'));
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<LoginFormData>({
@@ -33,9 +43,9 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (!loadingAuth && user) {
-      router.replace('/dashboard');
+      router.replace(nextPath);
     }
-  }, [user, loadingAuth, router]);
+  }, [user, loadingAuth, router, nextPath]);
 
   if (loadingAuth) {
     return (
@@ -106,7 +116,7 @@ export default function LoginPage() {
           <p className="w-full text-sm text-muted-foreground">
             Don&apos;t have an account?{' '}
             <Button variant="link" asChild className="p-0 h-auto">
-              <Link href="/signup">Sign up</Link>
+              <Link href={`/signup?next=${encodeURIComponent(nextPath)}`}>Sign up</Link>
             </Button>
           </p>
         </CardFooter>

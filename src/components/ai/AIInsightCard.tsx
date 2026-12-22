@@ -5,25 +5,26 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Sparkles, Loader2, RefreshCcw } from "lucide-react";
 import { summarizeSpending } from "@/ai/flows/summarize-spending";
 import { useAppContext } from "@/context/AppContext";
+import { useAuth } from "@/context/AuthContext";
+import { aiSpendingSummary } from "@/lib/finance";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 
 export default function AIInsightCard() {
-  const { transactions, loadingTransactions } = useAppContext();
+  const { transactions, loadingTransactions, getCategoryById } = useAppContext();
+  const { user } = useAuth();
   const [summary, setSummary] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const generateSummary = async () => {
-    if (transactions.length === 0) return;
+    if (transactions.length === 0 || !user) return;
     setLoading(true);
     try {
-      const spendingData = transactions
-        .filter((t) => t.type === "expense")
-        .map((t) => ({ amount: t.amount, category: t.categoryId, description: t.description }));
+      const spendingData = aiSpendingSummary(transactions, (id) => getCategoryById(id)?.name ?? "Uncategorized");
       
       const result = await summarizeSpending({ 
         spendingData: JSON.stringify(spendingData) 
-      });
+      }, await user.getIdToken());
       setSummary(result.summary);
     } catch (error) {
       console.error("Error generating AI summary:", error);
@@ -85,7 +86,7 @@ export default function AIInsightCard() {
               className="flex flex-col items-center gap-3 py-4"
             >
               <p className="text-sm text-muted-foreground text-center">
-                Discover patterns in your spending with AI.
+                Discover patterns in your spending with AI. Monthly category totals are sent to Google Gemini.
               </p>
               <Button 
                 onClick={generateSummary} 

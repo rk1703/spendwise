@@ -12,12 +12,14 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
+import {requireAiAccess} from '@/lib/server/ai-guard';
 
 const SummarizeSpendingInputSchema = z.object({
   spendingData: z
     .string()
+    .max(50000)
     .describe(
-      'A JSON string containing an array of spending objects. Each object should have amount and category properties.'
+      'A JSON array of monthly totals: income, expenses and expenses by category.'
     ),
 });
 export type SummarizeSpendingInput = z.infer<typeof SummarizeSpendingInputSchema>;
@@ -27,7 +29,8 @@ const SummarizeSpendingOutputSchema = z.object({
 });
 export type SummarizeSpendingOutput = z.infer<typeof SummarizeSpendingOutputSchema>;
 
-export async function summarizeSpending(input: SummarizeSpendingInput): Promise<SummarizeSpendingOutput> {
+export async function summarizeSpending(input: SummarizeSpendingInput, idToken: string): Promise<SummarizeSpendingOutput> {
+  await requireAiAccess(idToken);
   return summarizeSpendingFlow(input);
 }
 

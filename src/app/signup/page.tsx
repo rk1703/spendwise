@@ -1,18 +1,19 @@
 
 "use client";
 
-import { useState, useEffect } from 'react';
+import { Suspense, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuth } from '@/context/AuthContext';
 import { APP_NAME } from '@/constants';
+import { safeNextPath } from '@/lib/account';
 import { Loader2, UserPlus } from 'lucide-react';
 
 const signupSchema = z.object({
@@ -27,8 +28,17 @@ const signupSchema = z.object({
 type SignupFormData = z.infer<typeof signupSchema>;
 
 export default function SignupPage() {
+  return (
+    <Suspense fallback={null}>
+      <SignupPageContent />
+    </Suspense>
+  );
+}
+
+function SignupPageContent() {
   const { signUpWithEmail, loadingAuth, user } = useAuth();
   const router = useRouter();
+  const nextPath = safeNextPath(useSearchParams().get('next'));
 
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<SignupFormData>({
     resolver: zodResolver(signupSchema),
@@ -36,9 +46,9 @@ export default function SignupPage() {
 
   useEffect(() => {
     if (!loadingAuth && user) {
-      router.replace('/dashboard');
+      router.replace(nextPath);
     }
-  }, [user, loadingAuth, router]);
+  }, [user, loadingAuth, router, nextPath]);
 
   if (loadingAuth) {
     return (
@@ -97,7 +107,7 @@ export default function SignupPage() {
           <p className="w-full text-sm text-muted-foreground">
             Already have an account?{' '}
             <Button variant="link" asChild className="p-0 h-auto">
-              <Link href="/login">Sign in</Link>
+              <Link href={`/login?next=${encodeURIComponent(nextPath)}`}>Sign in</Link>
             </Button>
           </p>
         </CardFooter>
