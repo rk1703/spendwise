@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">SpendWise</string>
+    <string name="title_activity_main">SpendWise</string>
+    <string name="package_name">com.rk1703.spendwise</string>
+    <string name="custom_url_scheme">com.rk1703.spendwise</string>
+    <!-- The website's public Google sign-in ID (not a secret), from the spendwise-6cb3b Firebase project. -->
+    <string name="google_web_client_id" translatable="false">297925358498-qguq0779m87c6u9ctd9e1323un68tvo9.apps.googleusercontent.com</string>
+</resources>

@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import Image from 'next/image';
 import { Progress } from "@/components/ui/progress";
+import { PaymentsToReview } from '@/components/detected/PaymentsToReview';
 import AIInsightCard from '@/components/ai/AIInsightCard';
 import {
   ChartConfig,
@@ -97,6 +98,7 @@ export default function DashboardPage() {
   return (
     <>
       <PageHeader title="Dashboard" description="Your financial overview at a glance." icon={LayoutDashboard} />
+      <PaymentsToReview />
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         <motion.div
           initial={{ opacity: 0, y: 20 }}

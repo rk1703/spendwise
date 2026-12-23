@@ -12,7 +12,6 @@ export default function SplashScreenWrapper({ children }: { children: ReactNode 
     const hasShownSplash = sessionStorage.getItem('hasShownSplash');
     if (!hasShownSplash) {
       setShowSplash(true);
-      sessionStorage.setItem('hasShownSplash', 'true');
 
       // Load animation JSON
       fetch('/animations/splash.json')
@@ -23,7 +22,11 @@ export default function SplashScreenWrapper({ children }: { children: ReactNode 
       // Start fade at 5s
       const fadeTimer = setTimeout(() => setFadeOut(true), 3000);
       // Hide after 6s
-      const removeTimer = setTimeout(() => setShowSplash(false), 4000);
+      const removeTimer = setTimeout(() => {
+        // Only now: if the page remounts midway, the splash must run again or it would never hide.
+        sessionStorage.setItem('hasShownSplash', 'true');
+        setShowSplash(false);
+      }, 4000);
 
       return () => {
         clearTimeout(fadeTimer);

@@ -2,8 +2,9 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
-import { User, onAuthStateChanged, signOut as firebaseSignOut, GoogleAuthProvider, signInWithPopup, createUserWithEmailAndPassword, signInWithEmailAndPassword } from 'firebase/auth';
+import { User, onAuthStateChanged, signOut as firebaseSignOut, GoogleAuthProvider, signInWithPopup, signInWithCredential, createUserWithEmailAndPassword, signInWithEmailAndPassword } from 'firebase/auth';
 import { auth } from '@/lib/firebase/config';
+import { googleSignIn } from '@/lib/native';
 import { useRouter } from 'next/navigation';
 import type { FirebaseError } from 'firebase/app';
 import { toast } from 'sonner';
@@ -50,6 +51,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             message = "Please enter a valid email address.";
             break;
         case "auth/popup-closed-by-user":
+        case "CANCELLED": // from the Android account picker
             message = "Google Sign-In cancelled.";
             break;
         case "auth/cancelled-popup-request":
@@ -67,7 +69,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setLoadingAuth(true);
     const provider = new GoogleAuthProvider();
     try {
-      await signInWithPopup(auth, provider);
+      const native = googleSignIn();
+      if (native) {
+        const { idToken } = await native.signIn();
+        await signInWithCredential(auth, GoogleAuthProvider.credential(idToken));
+      } else {
+        await signInWithPopup(auth, provider);
+      }
       toast.success("Signed In",{description: "Successfully signed in with Google." });
     } catch (error) {
       handleAuthError(error as FirebaseError);
@@ -104,6 +112,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setLoadingAuth(true);
     try {
       await firebaseSignOut(auth);
+      googleSignIn()?.signOut().catch(() => {}); // Lets the next sign-in pick another account.
       router.push('/login');
       toast.info("Signed Out",{description: "You have been signed out." });
     } catch (error) {

@@ -1,8 +1,8 @@
 
 // Import the functions you need from the SDKs you need
 import { initializeApp, getApps, getApp, type FirebaseApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
-import { getFirestore } from "firebase/firestore"; // Import Firestore
+import { connectAuthEmulator, getAuth } from "firebase/auth";
+import { connectFirestoreEmulator, getFirestore } from "firebase/firestore"; // Import Firestore
 
 // Your web app's Firebase configuration
 // For Firebase JS SDK v7.20.0 and later, measurementId is optional
@@ -26,5 +26,11 @@ if (!getApps().length) {
 
 const auth = getAuth(app);
 const db = getFirestore(app); // Initialize Firestore
+
+// Local testing only: `NEXT_PUBLIC_FIREBASE_EMULATORS=1 next dev` never touches the real project.
+if (process.env.NODE_ENV === 'development' && process.env.NEXT_PUBLIC_FIREBASE_EMULATORS === '1' && !auth.emulatorConfig) {
+  connectAuthEmulator(auth, 'http://localhost:9099', { disableWarnings: true });
+  connectFirestoreEmulator(db, 'localhost', 8085);
+}
 
 export { app, auth, db }; // Export db
