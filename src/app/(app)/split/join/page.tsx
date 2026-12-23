@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Loader2, Users } from "lucide-react";
@@ -22,29 +22,28 @@ export default function SplitJoinPage() {
 
   const [state, setState] = useState<JoinState>("idle");
   const [error, setError] = useState<string>("");
+  const attemptedInvite = useRef("");
 
   useEffect(() => {
     if (!groupId || !inviteId) return;
 
-    let cancelled = false;
+    // acceptSplitInvite changes identity as data loads; only try each invite once.
+    const inviteKey = `${groupId}/${inviteId}`;
+    if (attemptedInvite.current === inviteKey) return;
+    attemptedInvite.current = inviteKey;
+
     (async () => {
       setState("joining");
       setError("");
       try {
         await acceptSplitInvite(groupId, inviteId);
-        if (cancelled) return;
         setState("success");
         router.replace(`/split?groupId=${encodeURIComponent(groupId)}`);
       } catch (e) {
-        if (cancelled) return;
         setState("error");
         setError((e as Error)?.message || "Could not join group.");
       }
     })();
-
-    return () => {
-      cancelled = true;
-    };
   }, [acceptSplitInvite, groupId, inviteId, router]);
 
   return (
@@ -53,7 +52,7 @@ export default function SplitJoinPage() {
 
       <Card className="shadow-lg max-w-xl">
         <CardHeader>
-          <CardTitle>Joining…</CardTitle>
+          <CardTitle>{state === "error" ? "Invite failed" : "Joining…"}</CardTitle>
           <CardDescription>
             {groupId && inviteId
               ? "We’re validating your invite and adding you to the group."

@@ -5,6 +5,7 @@ import React, { createContext, useContext, ReactNode, useMemo, useEffect, useSta
 import { v4 as uuidv4 } from 'uuid';
 import type { Transaction, Category, Budget, SplitGroup, SplitGroupExpense, SplitGroupInvite } from '@/lib/types';
 import { DEFAULT_CATEGORIES } from '@/constants';
+import { memberProfile, missingDefaultCategories } from '@/lib/account';
 import { useAuth } from '@/context/AuthContext';
 import { db } from '@/lib/firebase/config';
 import {
@@ -18,10 +19,12 @@ import {
   query,
   where,
   writeBatch,
+  getDoc,
   getDocs,
   orderBy,
   runTransaction,
   arrayUnion,
+  Timestamp,
 } from 'firebase/firestore';
 import { toast } from 'sonner';
 
@@ -103,31 +106,16 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
             toast.error("Error",{description: "Could not set up default categories." });
           }
         } else {
-          let changesMadeToDefaults = false;
-          const batch = writeBatch(db);
-          let categoriesToSetLocally = [...fetchedCategories];
+          // Add defaults the user doesn't have yet; never overwrite ones they edited.
+          const missingDefaults = missingDefaultCategories(fetchedCategories, DEFAULT_CATEGORIES);
+          const categoriesToSetLocally = [...fetchedCategories, ...missingDefaults];
 
-          DEFAULT_CATEGORIES.forEach(defaultCat => {
-            const userVersionOfDefaultCatIndex = categoriesToSetLocally.findIndex(c => c.id === defaultCat.id);
-
-            if (userVersionOfDefaultCatIndex !== -1) {
-              const userCat = categoriesToSetLocally[userVersionOfDefaultCatIndex];
-              if (userCat.name !== defaultCat.name || userCat.icon !== defaultCat.icon || userCat.color !== defaultCat.color) {
-                const catRef = doc(categoriesColRef, defaultCat.id);
-                batch.set(catRef, { name: defaultCat.name, icon: defaultCat.icon, color: defaultCat.color });
-                categoriesToSetLocally[userVersionOfDefaultCatIndex] = { ...userCat, ...defaultCat };
-                changesMadeToDefaults = true;
-              }
-            } else {
-              const catRef = doc(categoriesColRef, defaultCat.id);
-              batch.set(catRef, { name: defaultCat.name, icon: defaultCat.icon, color: defaultCat.color });
-              categoriesToSetLocally.push({id: defaultCat.id, name: defaultCat.name, icon: defaultCat.icon, color: defaultCat.color});
-              changesMadeToDefaults = true;
-            }
-          });
-
-          if (changesMadeToDefaults) {
+          if (missingDefaults.length > 0) {
             try {
+              const batch = writeBatch(db);
+              missingDefaults.forEach(({ id, name, icon, color }) => {
+                batch.set(doc(categoriesColRef, id), { name, icon, color });
+              });
               await batch.commit();
               // toast("Categories Synced",{description: "Default categories updated." }); // Can be noisy
             } catch (error) {
@@ -394,9 +382,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
         createdAt: nowIso,
       });
       batch.set(doc(db, 'splitGroups', groupRef.id, 'members', user.uid), {
-        uid: user.uid,
-        displayName: user.displayName || undefined,
-        email: user.email || undefined,
+        ...memberProfile(user),
         role: "owner",
         joinedAt: nowIso,
       });
@@ -441,7 +427,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
       const invite: Omit<SplitGroupInvite, 'id'> = {
         createdAt: now.toISOString(),
         createdByUid: user.uid,
-        expiresAt: expiresAt.toISOString(),
+        expiresAt: Timestamp.fromDate(expiresAt),
         revoked: false,
       };
 
@@ -461,8 +447,14 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
+  // Throws when joining fails so the join page can show the reason.
   const acceptSplitInvite = async (groupId: string, inviteId: string) => {
-    if (!user?.uid) return;
+    if (!user?.uid) throw new Error("Please sign in to join this group.");
+
+    // Only members can read the group, so a successful read means we already joined.
+    const alreadyMember = await getDoc(doc(db, 'splitGroups', groupId)).then(s => s.exists(), () => false);
+    if (alreadyMember) return;
+
     try {
       await runTransaction(db, async (tx) => {
         const groupRef = doc(db, 'splitGroups', groupId);
@@ -476,23 +468,24 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
 
         const inviteData = inviteSnap.data() as Omit<SplitGroupInvite, 'id'>;
         if (inviteData.revoked) throw new Error("Invite revoked.");
-        if (new Date(inviteData.expiresAt).getTime() < Date.now()) throw new Error("Invite expired.");
+        // Links made before expiry became a timestamp can't be verified by the rules.
+        if (!(inviteData.expiresAt instanceof Timestamp)) throw new Error("This invite link is outdated. Please ask for a new one.");
+        if (inviteData.expiresAt.toMillis() < Date.now()) throw new Error("Invite expired.");
 
-        // Create our membership doc (allowed: uid == request.auth.uid).
+        // Create our membership doc; the rules check inviteId before allowing it.
         tx.set(memberRef, {
-          uid: user.uid,
-          displayName: user.displayName || undefined,
-          email: user.email || undefined,
+          ...memberProfile(user),
           role: "member",
+          inviteId,
           joinedAt: new Date().toISOString(),
         });
-        // Add ourselves to group's memberUids (allowed: onlyAddingSelfToMemberUids).
+        // Add ourselves to group's memberUids (allowed only together with the membership doc).
         tx.update(groupRef, { memberUids: arrayUnion(user.uid) });
       });
       toast.success("Joined Group", { description: "You're now a member of this split group." });
     } catch (error) {
       console.error("Error accepting split invite: ", error);
-      toast.error("Invite Failed", { description: (error as Error)?.message || "Could not join group." });
+      throw error;
     }
   };
 

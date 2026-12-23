@@ -5,6 +5,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { useAppContext } from '@/context/AppContext';
 import type { Transaction } from '@/lib/types';
+import { isInMonth, monthlyExpenseTrend } from '@/lib/finance';
 import { IndianRupee, TrendingUp, TrendingDown, ListChecks, Target, LayoutDashboard, Tag, FileWarning, Loader2, type LucideIcon } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import Link from 'next/link';
@@ -51,13 +52,8 @@ export default function DashboardPage() {
 
   // --- Current Month Totals for Income/Expense Cards ---
   const now = new Date();
-  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-  const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
 
-  const monthlyTransactions = transactions.filter(t => {
-    const transactionDate = new Date(t.date);
-    return transactionDate >= startOfMonth && transactionDate <= endOfMonth;
-  });
+  const monthlyTransactions = transactions.filter(t => isInMonth(t.date, now));
 
   const totalMonthlyIncome = monthlyTransactions
     .filter((t) => t.type === 'income')
@@ -94,19 +90,7 @@ export default function DashboardPage() {
   // Spending Over Time - calculate only if data is loaded
   let spendingOverTimeData: { month: string; total: number }[] = [];
   if (!loadingTransactions) {
-    spendingOverTimeData = transactions
-      .filter(t => t.type === 'expense')
-      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
-      .reduce((acc, curr) => {
-        const month = new Date(curr.date).toLocaleString('default', { month: 'short' });
-        const existingMonth = acc.find(item => item.month === month);
-        if (existingMonth) {
-          existingMonth.total += curr.amount;
-        } else {
-          acc.push({ month, total: curr.amount });
-        }
-        return acc;
-      }, [] as { month: string; total: number }[]).slice(-6); // Last 6 months
+    spendingOverTimeData = monthlyExpenseTrend(transactions, 6);
   }
 
 
@@ -264,15 +248,8 @@ export default function DashboardPage() {
                     const category = getCategoryById(budget.categoryId);
                     if (!category) return null;
 
-                    const now = new Date();
-                    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-                    const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-
                     const spent = getTransactionsByCategory(budget.categoryId)
-                      .filter(t => {
-                        const transactionDate = new Date(t.date);
-                        return t.type === 'expense' && transactionDate >= startOfMonth && transactionDate <= endOfMonth;
-                      })
+                      .filter(t => t.type === 'expense' && isInMonth(t.date, now))
                       .reduce((sum, t) => sum + t.amount, 0);
                     const progress = budget.amount > 0 ? Math.min((spent / budget.amount) * 100, 100) : 0;
                     const Icon = iconMap[category.icon] || Tag;

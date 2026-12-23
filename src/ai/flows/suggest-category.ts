@@ -10,10 +10,12 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
+import {requireAiAccess} from '@/lib/server/ai-guard';
 
 const SuggestCategoryInputSchema = z.object({
   description: z
     .string()
+    .max(500)
     .describe('The description of the expense, e.g., \'Lunch at a cafe\'.'),
 });
 export type SuggestCategoryInput = z.infer<typeof SuggestCategoryInputSchema>;
@@ -23,7 +25,8 @@ const SuggestCategoryOutputSchema = z.object({
 });
 export type SuggestCategoryOutput = z.infer<typeof SuggestCategoryOutputSchema>;
 
-export async function suggestCategory(input: SuggestCategoryInput): Promise<SuggestCategoryOutput> {
+export async function suggestCategory(input: SuggestCategoryInput, idToken: string): Promise<SuggestCategoryOutput> {
+  await requireAiAccess(idToken);
   return suggestCategoryFlow(input);
 }
 

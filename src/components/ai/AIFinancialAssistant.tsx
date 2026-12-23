@@ -8,6 +8,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/componen
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useAppContext } from "@/context/AppContext";
+import { useAuth } from "@/context/AuthContext";
+import { aiSpendingSummary } from "@/lib/finance";
 import { chatWithAI } from "@/ai/flows/chat";
 
 interface Message {
@@ -16,13 +18,21 @@ interface Message {
 }
 
 export default function AIFinancialAssistant() {
+  const { user } = useAuth();
+  if (!user) return null;
+  // Keyed by user so one account's chat never carries over to the next.
+  return <AssistantChat key={user.uid} />;
+}
+
+function AssistantChat() {
+  const { user } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<Message[]>([
     { role: "model", content: "Hi! I'm your SpendWise assistant. How can I help you today?" }
   ]);
   const [isLoading, setIsLoading] = useState(false);
-  const { transactions } = useAppContext();
+  const { transactions, getCategoryById } = useAppContext();
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -32,7 +42,7 @@ export default function AIFinancialAssistant() {
   }, [messages]);
 
   const handleSend = async () => {
-    if (!input.trim() || isLoading) return;
+    if (!input.trim() || isLoading || !user) return;
 
     const userMessage = input.trim();
     setInput("");
@@ -41,19 +51,13 @@ export default function AIFinancialAssistant() {
 
     try {
       const spendingData = JSON.stringify(
-        transactions.map((t) => ({
-          amount: t.amount,
-          category: t.categoryId,
-          description: t.description,
-          date: t.date,
-          type: t.type
-        }))
+        aiSpendingSummary(transactions, (id) => getCategoryById(id)?.name ?? "Uncategorized")
       );
 
       const result = await chatWithAI({
         message: userMessage,
         spendingData,
-      });
+      }, await user.getIdToken());
 
       setMessages((prev) => [...prev, { role: "model", content: result.response }]);
     } catch (error) {
@@ -107,18 +111,22 @@ export default function AIFinancialAssistant() {
                   </div>
                 </ScrollArea>
               </CardContent>
-              <CardFooter className="p-3 border-t bg-card/50">
+              <CardFooter className="p-3 border-t bg-card/50 flex-col gap-2">
                 <form className="flex w-full gap-2" onSubmit={(e) => { e.preventDefault(); handleSend(); }}>
                   <Input
                     placeholder="Ask about your spending..."
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
+                    maxLength={2000}
                     className="bg-background/50 border-primary/20 focus-visible:ring-primary"
                   />
                   <Button type="submit" size="icon" disabled={isLoading || !input.trim()}>
                     <Send className="h-4 w-4" />
                   </Button>
                 </form>
+                <p className="text-[11px] text-muted-foreground text-center">
+                  Your messages and monthly category totals are sent to Google Gemini.
+                </p>
               </CardFooter>
             </Card>
           </motion.div>

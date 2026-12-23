@@ -2,6 +2,7 @@
 "use client";
 
 import { useAppContext } from '@/context/AppContext';
+import { summarizeTransactions } from '@/lib/finance';
 import { Button } from '@/components/ui/button';
 import { Download } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -57,11 +58,8 @@ export function DataExport() {
     ];
 
     const csvRows = [headers.join(',')];
-    let totalAmount = 0;
 
     transactions.forEach((transaction, index) => {
-      const amount = Number(transaction.amount);
-      totalAmount += amount;
       const category = getCategoryById(transaction.categoryId);
       const row = [
         escapeCSVField(index + 1),
@@ -78,11 +76,11 @@ export function DataExport() {
 
     csvRows.push('');
 
-    // Create the total row — align under "Amount" column (4th index)
-    const totalRow = [
-      '', '', 'Total', totalAmount.toFixed(2), '', ''
-    ];
-    csvRows.push(totalRow.join(','));
+    // Totals are aligned under the "Amount" column
+    const { income, expenses, net } = summarizeTransactions(transactions);
+    csvRows.push(['', '', 'Total Income', income.toFixed(2), '', ''].join(','));
+    csvRows.push(['', '', 'Total Expenses', expenses.toFixed(2), '', ''].join(','));
+    csvRows.push(['', '', 'Net', net.toFixed(2), '', ''].join(','));
 
     const csvString = csvRows.join('\r\n');
     const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
@@ -109,12 +107,9 @@ export function DataExport() {
     ["S.No", "Date", "Description", "Amount", "Type", "Category Name"]
   ];
 
-  let totalAmount = 0;
-
   const data = transactions.map((transaction, index) => {
     const category = getCategoryById(transaction.categoryId);
     const amount = Number(transaction.amount);
-    totalAmount += amount;
 
     return [
       index + 1,
@@ -135,9 +130,14 @@ export function DataExport() {
     margin: { top: 20 },
   });
 
-  // Add Total row
+  // Add totals
+  const { income, expenses, net } = summarizeTransactions(transactions);
   autoTable(doc, {
-    body: [["", "", "Total Expenses", totalAmount.toFixed(2), "", ""]],
+    body: [
+      ["", "", "Total Income", income.toFixed(2), "", ""],
+      ["", "", "Total Expenses", expenses.toFixed(2), "", ""],
+      ["", "", "Net", net.toFixed(2), "", ""],
+    ],
     startY: doc.lastAutoTable.finalY + 5,
     styles: { fontStyle: 'bold' },
     theme: 'plain'

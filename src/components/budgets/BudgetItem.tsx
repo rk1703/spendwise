@@ -10,6 +10,7 @@ import * as LucideIcons from 'lucide-react';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
+import { isInMonth } from '@/lib/finance';
 import AnimatedCounter from '@/components/animation/AnimatedCounter';
 import {
   AlertDialog,
@@ -39,14 +40,9 @@ export function BudgetItem({ budget, onEdit }: BudgetItemProps) {
 
   // Calculate current spending for this budget's category within the current month.
   const now = new Date();
-  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-  const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
 
   const expenses = getTransactionsByCategory(budget.categoryId)
-    .filter(t => {
-      const transactionDate = new Date(t.date);
-      return t.type === 'expense' && transactionDate >= startOfMonth && transactionDate <= endOfMonth;
-    })
+    .filter(t => t.type === 'expense' && isInMonth(t.date, now))
     .reduce((sum, t) => sum + t.amount, 0);
 
   const progress = budget.amount > 0 ? Math.min((expenses / budget.amount) * 100, 100) : 0;

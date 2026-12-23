@@ -13,6 +13,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { CalendarIcon, Loader2, Sparkles } from 'lucide-react';
 import { format } from 'date-fns';
 import { useAppContext } from '@/context/AppContext';
+import { useAuth } from '@/context/AuthContext';
 import type { Transaction, TransactionType } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { suggestCategory } from '@/ai/flows/suggest-category';
@@ -37,6 +38,7 @@ interface TransactionFormProps {
 
 export function TransactionForm({ transaction, onSave, onCancel }: TransactionFormProps) {
   const { categories, addTransaction, updateTransaction, getCategoryByName } = useAppContext();
+  const { user } = useAuth();
   const [isSuggestingCategory, setIsSuggestingCategory] = useState(false);
 
   const { control, handleSubmit, register, setValue, watch, formState: { errors, isSubmitting } } = useForm<TransactionFormData>({
@@ -57,9 +59,10 @@ export function TransactionForm({ transaction, onSave, onCancel }: TransactionFo
       toast.error("Cannot Suggest",{description: 'Please enter a description first.' });
       return;
     }
+    if (!user) return;
     setIsSuggestingCategory(true);
     try {
-      const result = await suggestCategory({ description: descriptionValue });
+      const result = await suggestCategory({ description: descriptionValue }, await user.getIdToken());
       const suggestedCatName = result.category;
       
       const matchedCategory = getCategoryByName(suggestedCatName) || categories.find(c => suggestedCatName.toLowerCase().includes(c.name.toLowerCase()));

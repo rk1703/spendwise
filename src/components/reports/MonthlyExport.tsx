@@ -1,6 +1,7 @@
 "use client";
 
 import { useAppContext } from '@/context/AppContext';
+import { isInMonth, summarizeTransactions } from '@/lib/finance';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -34,23 +35,15 @@ export function MonthlyExport() {
 
   const getTransactionsForMonth = (monthKey: string) => {
     const [year, month] = monthKey.split('-');
-    const startDate = new Date(parseInt(year), parseInt(month) - 1, 1);
-    const endDate = new Date(parseInt(year), parseInt(month), 0);
-    
-    return transactions.filter(transaction => {
-      const transactionDate = new Date(transaction.date);
-      return transactionDate >= startDate && transactionDate <= endDate;
-    });
+    const monthStart = new Date(parseInt(year), parseInt(month) - 1, 1);
+
+    return transactions.filter(t => isInMonth(t.date, monthStart));
   };
 
   const getMonthlySummary = (monthKey: string) => {
     const monthTransactions = getTransactionsForMonth(monthKey);
     const expenses = monthTransactions.filter(t => t.type === 'expense');
-    const income = monthTransactions.filter(t => t.type === 'income');
-    
-    const totalExpenses = expenses.reduce((sum, t) => sum + t.amount, 0);
-    const totalIncome = income.reduce((sum, t) => sum + t.amount, 0);
-    const netAmount = totalIncome - totalExpenses;
+    const { income: totalIncome, expenses: totalExpenses, net: netAmount } = summarizeTransactions(monthTransactions);
     
     // Category breakdown for expenses
     const categoryBreakdown = categories.map(category => {
@@ -105,11 +98,8 @@ export function MonthlyExport() {
     ];
 
     const csvRows = [headers.join(',')];
-    let totalAmount = 0;
 
     monthTransactions.forEach((transaction, index) => {
-      const amount = Number(transaction.amount);
-      totalAmount += amount;
       const category = getCategoryById(transaction.categoryId);
       const row = [
         escapeCSVField(index + 1),
@@ -123,8 +113,9 @@ export function MonthlyExport() {
     });
 
     csvRows.push('');
-    csvRows.push('Total Transactions,Total Amount,,,,');
-    csvRows.push(`${monthTransactions.length},${totalAmount.toFixed(2)},,,,`);
+    const { income, expenses, net } = summarizeTransactions(monthTransactions);
+    csvRows.push('Total Transactions,Total Income,Total Expenses,Net,,');
+    csvRows.push(`${monthTransactions.length},${income.toFixed(2)},${expenses.toFixed(2)},${net.toFixed(2)},,`);
 
     const csvString = csvRows.join('\r\n');
     const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
@@ -153,6 +144,7 @@ export function MonthlyExport() {
     }
 
     const summary = getMonthlySummary(selectedMonth);
+    // Amounts use "Rs." because jsPDF's built-in fonts have no ₹ glyph
     const doc = new jsPDF();
     
     // Title
@@ -161,9 +153,9 @@ export function MonthlyExport() {
     
     // Summary section
     doc.setFontSize(12);
-    doc.text(`Total Income: $${summary.totalIncome.toFixed(2)}`, 20, 40);
-    doc.text(`Total Expenses: $${summary.totalExpenses.toFixed(2)}`, 20, 50);
-    doc.text(`Net Amount: $${summary.netAmount.toFixed(2)}`, 20, 60);
+    doc.text(`Total Income: Rs. ${summary.totalIncome.toFixed(2)}`, 20, 40);
+    doc.text(`Total Expenses: Rs. ${summary.totalExpenses.toFixed(2)}`, 20, 50);
+    doc.text(`Net Amount: Rs. ${summary.netAmount.toFixed(2)}`, 20, 60);
     doc.text(`Total Transactions: ${summary.transactionCount}`, 20, 70);
 
     // Transactions table
@@ -174,7 +166,7 @@ export function MonthlyExport() {
         index + 1,
         new Date(transaction.date).toLocaleDateString(),
         transaction.description,
-        `$${transaction.amount.toFixed(2)}`,
+        `Rs. ${transaction.amount.toFixed(2)}`,
         transaction.type,
         category?.name || "N/A"
       ];
@@ -194,7 +186,7 @@ export function MonthlyExport() {
       const categoryHeaders = [["Category", "Amount", "Percentage"]];
       const categoryData = summary.categoryBreakdown.map(item => [
         item.name,
-        `$${item.amount.toFixed(2)}`,
+        `Rs. ${item.amount.toFixed(2)}`,
         `${item.percentage.toFixed(1)}%`
       ]);
 
@@ -251,16 +243,16 @@ export function MonthlyExport() {
                 <div className="grid grid-cols-2 gap-4 text-sm">
                   <div>
                     <span className="text-muted-foreground">Total Income:</span>
-                    <span className="ml-2 font-medium text-green-600">${summary.totalIncome.toFixed(2)}</span>
+                    <span className="ml-2 font-medium text-green-600">₹{summary.totalIncome.toFixed(2)}</span>
                   </div>
                   <div>
                     <span className="text-muted-foreground">Total Expenses:</span>
-                    <span className="ml-2 font-medium text-red-600">${summary.totalExpenses.toFixed(2)}</span>
+                    <span className="ml-2 font-medium text-red-600">₹{summary.totalExpenses.toFixed(2)}</span>
                   </div>
                   <div>
                     <span className="text-muted-foreground">Net Amount:</span>
                     <span className={`ml-2 font-medium ${summary.netAmount >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                      ${summary.netAmount.toFixed(2)}
+                      ₹{summary.netAmount.toFixed(2)}
                     </span>
                   </div>
                   <div>

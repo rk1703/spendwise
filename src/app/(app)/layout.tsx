@@ -25,7 +25,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!loadingAuth && !user) {
-      router.replace('/login');
+      // Remember where they were headed (e.g. a group invite link)
+      const next = window.location.pathname + window.location.search;
+      router.replace(`/login?next=${encodeURIComponent(next)}`);
     }
   }, [user, loadingAuth, router]);
 

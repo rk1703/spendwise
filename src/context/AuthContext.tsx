@@ -62,12 +62,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     toast.error("Authentication Failed",{description: message});
   }
 
+  // The login and signup pages redirect once `user` is set, so they can honour ?next=.
   const signInWithGoogle = async () => {
     setLoadingAuth(true);
     const provider = new GoogleAuthProvider();
     try {
       await signInWithPopup(auth, provider);
-      router.push('/dashboard');
       toast.success("Signed In",{description: "Successfully signed in with Google." });
     } catch (error) {
       handleAuthError(error as FirebaseError);
@@ -80,7 +80,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setLoadingAuth(true);
     try {
       await createUserWithEmailAndPassword(auth, email, pass);
-      router.push('/dashboard');
       toast.success("Signed Up",{description: "Successfully created your account." });
     } catch (error) {
       handleAuthError(error as FirebaseError);
@@ -93,7 +92,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setLoadingAuth(true);
     try {
       await signInWithEmailAndPassword(auth, email, pass);
-      router.push('/dashboard');
       toast.success("Signed In",{description: "Successfully signed in." });
     } catch (error) {
       handleAuthError(error as FirebaseError);
