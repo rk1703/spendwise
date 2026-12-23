@@ -32,23 +32,28 @@ type TransactionFormData = z.infer<typeof transactionSchema>;
 
 interface TransactionFormProps {
   transaction?: Transaction;
+  /** Fills in a new transaction, e.g. one detected from a payment message. */
+  initialValues?: Omit<Transaction, 'id'>;
+  /** Handles the values instead of saving them as a new transaction. */
+  onSubmitValues?: (values: Omit<Transaction, 'id'>) => void;
   onSave: () => void;
   onCancel?: () => void;
 }
 
-export function TransactionForm({ transaction, onSave, onCancel }: TransactionFormProps) {
+export function TransactionForm({ transaction, initialValues, onSubmitValues, onSave, onCancel }: TransactionFormProps) {
   const { categories, addTransaction, updateTransaction, getCategoryByName } = useAppContext();
   const { user } = useAuth();
+  const initial = transaction ?? initialValues;
   const [isSuggestingCategory, setIsSuggestingCategory] = useState(false);
 
   const { control, handleSubmit, register, setValue, watch, formState: { errors, isSubmitting } } = useForm<TransactionFormData>({
     resolver: zodResolver(transactionSchema),
     defaultValues: {
-      description: transaction?.description || '',
-      amount: transaction?.amount || undefined,
-      date: transaction ? new Date(transaction.date) : new Date(),
-      categoryId: transaction?.categoryId || '',
-      type: transaction?.type || 'expense',
+      description: initial?.description || '',
+      amount: initial?.amount || undefined,
+      date: initial ? new Date(initial.date) : new Date(),
+      categoryId: initial?.categoryId || '',
+      type: initial?.type || 'expense',
     },
   });
 
@@ -86,7 +91,9 @@ export function TransactionForm({ transaction, onSave, onCancel }: TransactionFo
       ...data,
       date: data.date.toISOString(),
     };
-    if (transaction) {
+    if (onSubmitValues) {
+      onSubmitValues(transactionData);
+    } else if (transaction) {
       updateTransaction({ ...transactionData, id: transaction.id });
     } else {
       addTransaction(transactionData);

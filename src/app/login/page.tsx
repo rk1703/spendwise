@@ -72,7 +72,7 @@ function LoginPageContent() {
   const handleGoogleSignIn = async () => {
     setIsGoogleLoading(true);
     await signInWithGoogle();
-    // No need to setIsGoogleLoading(false) here if redirect happens or component unmounts
+    setIsGoogleLoading(false);
   }
 
   return (

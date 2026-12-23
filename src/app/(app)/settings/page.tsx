@@ -4,6 +4,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { CategoryManager } from '@/components/settings/CategoryManager';
 // import { DataExport } from '@/components/settings/DataExport';
 import { SettingsIcon } from 'lucide-react';
+import { PaymentDetection } from '@/components/settings/PaymentDetection';
 import { ThemeSelector } from '@/components/settings/ThemeSelector';
 
 export default function SettingsPage() {
@@ -16,6 +17,7 @@ export default function SettingsPage() {
       />
 
       <div className="space-y-8">
+        <PaymentDetection />
         <ThemeSelector />
         <CategoryManager />
         {/* <DataExport /> */}
